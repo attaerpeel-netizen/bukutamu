@@ -1,0 +1,35 @@
+FROM php:8.4-apache
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates libpq-dev libpq5 unzip \
+    && docker-php-ext-install pdo_mysql pdo_pgsql \
+    && a2enmod rewrite headers \
+    && apt-get purge -y --auto-remove libpq-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+
+ENV APACHE_DOCUMENT_ROOT=/var/www/html/public \
+    VIEW_COMPILED_PATH=/tmp/laravel-views
+
+RUN sed -ri 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/000-default.conf \
+    && printf '%s\n' \
+        '<Directory /var/www/html/public>' \
+        '    AllowOverride All' \
+        '    Require all granted' \
+        '</Directory>' \
+        > /etc/apache2/conf-available/laravel.conf \
+    && a2enconf laravel
+
+WORKDIR /var/www/html
+
+COPY . .
+
+RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader --no-progress \
+    && mkdir -p /tmp/laravel-views \
+    && chown -R www-data:www-data storage bootstrap/cache /tmp/laravel-views \
+    && chmod -R ug+rwX storage bootstrap/cache /tmp/laravel-views
+
+EXPOSE 80
+
+CMD ["sh", "-c", "mkdir -p \"$VIEW_COMPILED_PATH\" && chown www-data:www-data \"$VIEW_COMPILED_PATH\" && exec apache2-foreground"]

@@ -1,0 +1,12 @@
+.env
+.env.*
+.vercel-*
+.git
+.vscode
+node_modules
+vendor
+tests
+database/*.sql
+database/*.sqlite
+storage/logs
+.phpunit.result.cache
